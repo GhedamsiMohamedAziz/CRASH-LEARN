@@ -1,134 +1,108 @@
 # Crash & Learn — Merguez Tuning Show
 
-Projet Epitech de Reinforcement Learning : apprendre à une voiture F1TENTH à boucler
-un circuit seule, constater qu'elle ne sait pas partager la piste, puis entraîner un
-champion qui double les autres. Simulateur fourni par l'école (`simulation/`, fork de
-f110_gym), tout le reste est à nous.
+Epitech Reinforcement Learning project: teach a F1TENTH car to complete a track on its own, discover that it does not know how to share the track, and then train a champion that can overtake the others. The simulator is provided by the school (`simulation/`, a fork of `f110_gym`); everything else is ours.
 
-![course à quatre, caméra sur le champion](docs/media/race_follow.gif)
+![four-car race, camera following the champion](docs/media/race_follow.gif)
 
-## Où on en est
+## Current Status
 
-| | résultat | où le vérifier |
-|---|---|---|
-| 4 pilotes solo | 3 sur 4 bouclent 3 tours sur la carte d'exemple en 17,6–18,7 s | `runs/part2/summary_solo.json` |
-| généralisation | `driver1` boucle Budapest et Sochi, deux circuits jamais vus, à 9 m/s | `runs/eval_stage3_best.json` |
-| à quatre (Partie 2) | taux d'arrivée 0,75 → 0,33, premier contact au step 39 | `docs/PART2-DIAGNOSIS.md` |
-| champion | bat les 4 solos (classement moyen 1,25, arrivée 95 %), 5 circuits sur 6 seul | `runs/league_r2_45M/summary.json` |
-| contrat tournoi | charge via `agent_loader`, 0,03 ms par `predict`, audit indépendant PASS | `tools/verify_submission.py` |
+|                          | Result                                                                                     | Where to verify                   |
+| ------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------- |
+| 4 solo drivers           | 3 out of 4 complete 3 laps on the example map in 17.6–18.7 s                               | `runs/part2/summary_solo.json`    |
+| Generalization           | `driver1` completes Budapest and Sochi, two unseen tracks, at 9 m/s                        | `runs/eval_stage3_best.json`      |
+| Four-car racing (Part 2) | Completion rate drops from 0.75 → 0.33, first contact at step 39                           | `docs/PART2-DIAGNOSIS.md`         |
+| Champion                 | Beats all 4 solo drivers (average rank 1.25, 95% completion), completes 5 of 6 tracks solo | `runs/league_r2_45M/summary.json` |
+| Tournament contract      | Loads through `agent_loader`, 0.03 ms per `predict`, independent audit PASS                | `tools/verify_submission.py`      |
 
-Ce qui n'est pas atteint : les contacts véhicule ne sont pas divisés par deux (4,6 par
-tour contre 4,0 entre solos), et Zandvoort reste non bouclé en solo. Le détail, les
-échecs et ce qu'on en a tiré sont dans `docs/REPORT.md`.
+What remains unsolved: vehicle contacts are not reduced by half (4.6 per lap vs. 4.0 for the solo drivers), and Zandvoort still cannot be completed solo. The full details, failures, and lessons learned are documented in `docs/REPORT.md`.
 
-## Voir une course
+## Watch a Race
 
 ```bash
 source .venv/bin/activate
-python tools/live_race.py --follow 0 --lidar        # simulation en direct, menu de choix du circuit
-python tools/live_race.py --map Spa --num-cars 4    # ou directement un circuit
+python tools/live_race.py --follow 0 --lidar        # live simulation, track selection menu
+python tools/live_race.py --map Spa --num-cars 4    # or directly select a track
 ```
 
-Espace pause, `F` bascule le suivi, `0`–`3` suit une voiture, `+`/`-` vitesse, `Q` quitte.
+**Controls:** Space to pause, `F` to toggle camera following, `0`–`3` to follow a car, `+`/`-` to change speed, `Q` to quit.
 
-![visualiseur en direct](docs/media/live_viewer.png)
+![live viewer](docs/media/live_viewer.png)
 
-Pour rejouer un enregistrement du recorder officiel :
+To replay a recording produced by the official recorder:
 
 ```bash
 cd simulation && python viz_replay.py --npz ../runs/demo_race.npz
 ```
 
-![replay officiel](docs/media/viz_replay.png)
+![official replay viewer](docs/media/viz_replay.png)
 
-![course complète](docs/media/race_full.gif)
+![full race](docs/media/race_full.gif)
 
-La même course vue d'en haut une fois terminée, une trace par voiture et une croix là
-où chacune s'est arrêtée : driver3 meurt dans la longue diagonale, driver1 à l'épingle,
-le champion et driver2 finissent leurs trois tours.
+The same race viewed from above after completion, with one trajectory per car and a cross marking where each car stopped: driver3 dies in the long diagonal, driver1 at the hairpin, while the champion and driver2 complete all three laps.
 
-![trajectoires de la course de démonstration](docs/media/demo_trajectories.png)
+![demo race trajectories](docs/media/demo_trajectories.png)
 
-## Comment c'est construit
+## How It Is Built
 
-```
-features.py        prétraitement pur numpy — LA frontière entraînement / tournoi
-reward.py          fonction de récompense (v1 → v4, chaque version a une raison)
-env.py             wrapper Gymnasium : épisodes, randomisation, multi-voitures
-opponents.py       pool d'adversaires (solos ONNX, pure pursuit, aléatoire, self-play)
-train.py           PPO, 10 workers, curriculum en 4 étapes
-export_onnx.py     checkpoint → agent.py + model.onnx + model.onnx.data, test de parité
-tools/             vérification du rendu, évaluation, courses, league, visualisation
-submission/        driver1..4 + champion, exactement ce que le tournoi charge
+```text
+features.py        pure NumPy preprocessing — THE training/tournament boundary
+reward.py          reward function (v1 → v4, each version has a reason)
+env.py             Gymnasium wrapper: episodes, randomization, multi-car support
+opponents.py       opponent pool (solo ONNX, pure pursuit, random, self-play)
+train.py           PPO, 10 workers, 4-stage curriculum
+export_onnx.py     checkpoint → agent.py + model.onnx + model.onnx.data, parity test
+tools/             submission verification, evaluation, racing, league, visualization
+submission/        driver1..4 + champion, exactly what the tournament loads
 docs/              MDP.md, PART2-DIAGNOSIS.md, REPORT.md, SIM-FACTS.md
-simulation/        fourni par l'école, jamais modifié
+simulation/        provided by the school, never modified
 ```
 
-Le vecteur d'observation fait 48 dimensions : 24 secteurs LiDAR min-poolés, vitesse,
-braquage réel, action précédente, et 4 slots d'adversaires. Il n'a pas changé depuis
-le premier jour, ce qui a permis d'enchaîner les checkpoints d'une étape à l'autre.
-`agent.py` n'importe que `os`, `numpy` et `onnxruntime` : `features.py` y est inliné
-avec son sha256, et l'export rejoue 1 000 observations dans les deux chemins pour
-vérifier que c'est bit-identique.
+The observation vector has **48 dimensions**: 24 min-pooled LiDAR sectors, speed, actual steering, previous action, and 4 opponent slots. It has remained unchanged since day one, allowing checkpoints to be carried from one training stage to the next.
 
-## L'entraînement en trois images
+`agent.py` imports only `os`, `numpy`, and `onnxruntime`. `features.py` is inlined into it together with its SHA-256 hash, and the export process runs 1,000 observations through both paths to verify bit-identical outputs.
 
-![courbes d'entraînement](docs/media/training_curves.png)
+## Training in Three Snapshots
 
-- **Étape 1** : une carte, 3 runs. Les deux premiers ont échoué de façon instructive
-  (voiture collée au mur sans jamais reculer, puis critique incapable de suivre avec
-  `gamma = 0,995`). Le troisième converge à 3 M steps.
-- **Étape 3** : 19 circuits, friction, bruit LiDAR, rayons morts, latence, départs
-  aléatoires. 20 M steps, 64 min. Deux circuits jamais vus bouclés.
-- **Étape 4** : 1 à 4 voitures, adversaires tirés parmi les solos, un pure pursuit, un
-  conducteur bruité et des copies figées du champion lui-même. Le score oscille, c'est
-  normal en self-play ; seule la league contre des adversaires figés tranche.
+![training curves](docs/media/training_curves.png)
 
-## Ce que la Partie 2 montre
+* **Stage 1:** one track, 3 runs. The first two failed in instructive ways: the car became stuck against the wall without ever reversing, then the critic failed to keep up with `gamma = 0.995`. The third run converged at 3M steps.
+* **Stage 3:** 19 tracks, friction, LiDAR noise, dead rays, latency, and randomized starts. 20M steps, 64 min. Two previously unseen tracks were successfully completed.
+* **Stage 4:** 1–4 cars, opponents sampled from the solo drivers, one pure-pursuit driver, one noisy driver, and frozen copies of the champion itself. The score oscillates, which is normal in self-play; only the league against frozen opponents provides the final verdict.
 
-![points de contact sur 20 courses](docs/media/part2_contacts.png)
+## What Part 2 Reveals
 
-Les quatre solos ensemble : 496 steps de contact sur 20 courses, dont 274 dans les 60
-premiers steps, au premier freinage. Le test discriminant est plus parlant encore : un
-solo contre trois voitures lentes percute son voisin de grille au step 7, puis s'arrête
-à une épingle qu'il passe à 9 m/s quand il est seul, simplement parce que les
-adversaires, même à 30 m, activent des entrées du réseau qui n'ont jamais reçu de
-gradient. Le LiDAR ne voit pas les voitures, et le MDP d'entraînement n'en contenait
-pas.
+![contact points over 20 races](docs/media/part2_contacts.png)
 
-## Refaire tourner
+Across the four solo drivers: **496 contact steps over 20 races**, with **274 occurring within the first 60 steps**, during the first braking event.
+
+The discriminating test is even more revealing: a solo driver racing against three slower cars hits its grid neighbor at step 7, then stops at a hairpin that it normally takes at 9 m/s when driving alone. This happens simply because the opponents—even when 30 m away—activate neural-network inputs that never received gradients during training.
+
+The LiDAR does not see the other cars, and the training MDP did not contain other cars.
+
+## Reproduce the Results
 
 ```bash
 uv venv --python 3.11 .venv && source .venv/bin/activate
 uv pip install "numpy>=2" "numba>=0.65" scipy pillow pyyaml matplotlib tensorboard \
     "torch>=2" "onnx>=1.16,<2" onnxscript "onnxruntime>=1.19,<2" "gymnasium>=0.29" "stable-baselines3>=2.3"
 
-python tools/smoke_env.py                                   # le simulateur tourne
-python tools/verify_submission.py submission                # le rendu charge
-python train.py --stage 1 --steps 3e6 --name essai          # ~6 min sur un M3 Pro
-python export_onnx.py --ckpt runs/essai/best.zip --out submission/driver1
+python tools/smoke_env.py                                   # simulator is running
+python tools/verify_submission.py submission                # submission loads
+python train.py --stage 1 --steps 3e6 --name trial          # ~6 min on an M3 Pro
+python export_onnx.py --ckpt runs/trial/best.zip --out submission/driver1
 python tools/evaluate.py --submission submission/driver1 --maps example Budapest
-python tools/part2_races.py --races 20                      # protocole Partie 2
-python tools/league.py --races 20                           # champion contre les solos
+python tools/part2_races.py --races 20                       # Part 2 protocol
+python tools/league.py --races 20                            # champion vs. solo drivers
 ```
 
-Toujours avec `PYTHONDONTWRITEBYTECODE=1` quand on touche à `submission/`, sinon un
-`__pycache__` s'y glisse. Sur une machine à 18 Go avec Chrome ouvert, 8 workers plutôt
-que 10.
+Always use `PYTHONDONTWRITEBYTECODE=1` when touching `submission/`; otherwise a `__pycache__` directory may appear there.
 
-## Pièges rencontrés, pour ne pas les retrouver
+On an 18 GB machine with Chrome open, use **8 workers rather than 10**.
 
-- `simulation/gym/` est ramassé comme package `gym` vide et SB3 lit `gym.__version__`
-  en sauvegardant : `env.py` bloque l'import.
-- `set_map()` reconstruit le champ de distance LiDAR (200 ms) : changer de circuit à
-  chaque `reset()` divise le débit par 8. On garde un circuit 8 épisodes par worker.
-- Le schéma des adversaires du dry-run de `agent_loader` (`rel_x`, `active`) n'est pas
-  celui du simulateur (`x_rel`, `status`). `features.py` lit les deux.
-- IMS : progression qui alterne 1,0 / 0,0 après un tour, DNF garanti. Exclu.
-- `--follow` de `viz_replay.py` plante avec plusieurs voitures (bug de l'outil fourni).
-# CRASH-LEARN
-# -CRASH-LEARN
-# -CRASH-LEARN
-# CRASH-LEARN
-# CRASH-LEARN
-# CRASH-LEARN
+## Pitfalls We Encountered
+
+* `simulation/gym/` is picked up as an empty `gym` package, and SB3 reads `gym.__version__` while saving. `env.py` therefore blocks the import.
+* `set_map()` rebuilds the LiDAR distance field (~200 ms). Changing tracks on every `reset()` reduces throughput by a factor of 8. Keep the same track for 8 episodes per worker.
+* The opponent schema used by the `agent_loader` dry run (`rel_x`, `active`) differs from the simulator schema (`x_rel`, `status`). `features.py` supports both.
+* **IMS:** progression alternates between 1.0 / 0.0 after one lap, guaranteeing a DNF. Excluded.
+* `--follow` in `viz_replay.py` crashes with multiple cars (**bug in the provided tool**).
