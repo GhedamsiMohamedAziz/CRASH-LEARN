@@ -1,0 +1,32 @@
+# env
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+._*
+
+# training artefacts — never delivered
+runs/
+logs/
+recordings/
+*.npz
+*.zip
+*.pt
+!simulation/gym/f110_gym/unittest/legacy_scan.npz
+
+# local archives of the original hand-outs
+_archives/
+
+# numba cache
+*.nbi
+*.nbc
+
+# documents et textes — hors dépôt (décision Aziz 2026-09-15)
+*.pdf
+*.txt
+/docs/*
+!/docs/media/
+.claude
+.omc
+
+CLAUDE.md
