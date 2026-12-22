@@ -21,7 +21,7 @@ _archives/
 *.nbi
 *.nbc
 
-# documents et textes — hors dépôt (décision Aziz 2026-09-15)
+# documents and text files stay out of the repository
 *.pdf
 *.txt
 /docs/*
