@@ -106,3 +106,8 @@ On an 18 GB machine with Chrome open, use **8 workers rather than 10**.
 * The opponent schema used by the `agent_loader` dry run (`rel_x`, `active`) differs from the simulator schema (`x_rel`, `status`). `features.py` supports both.
 * **IMS:** progression alternates between 1.0 / 0.0 after one lap, guaranteeing a DNF. Excluded.
 * `--follow` in `viz_replay.py` crashes with multiple cars (**bug in the provided tool**).
+
+## Third-party code
+
+`simulation/` is the school-provided simulator, a fork of `f110_gym` (MIT, see `simulation/LICENSE`).
+The track maps under `simulation/maps/` are distributed under GPL-3.0 (see `simulation/maps/LICENSE`).
